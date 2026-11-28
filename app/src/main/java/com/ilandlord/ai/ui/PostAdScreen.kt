@@ -1,4 +1,4 @@
-package com.ilandlord.ai.ui
+I'mpackage com.ilandlord.ai.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -206,7 +206,7 @@ fun PostAdScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Featured Top-of-Search Boost (+KES 300)
+                        // Featured Top-of-Search Boost (+KES 300)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -234,6 +234,69 @@ fun PostAdScreen(
                         statusMessage = "Please fill in the name, area, and a valid amount in KES."
                         return@Button
                     }
+
+                    isLoading = true
+                    statusMessage = null
+
+                    coroutineScope.launch {
+                        try {
+                            val result = billingRepo.submitAdWithBilling(
+                                phone = userPhone,
+                                isLandlord = isLandlord,
+                                titleOrBusiness = titleOrBusinessName,
+                                areaOrLocation = areaOrLocationName,
+                                amountKes = amount,
+                                isFeatured = isFeatured
+                            )
+                            statusMessage = result.getOrElse {
+                                "Submitted for review! (Check M-Pesa prompt if repeat/featured ad)"
+                            }
+                            if (result.isSuccess) {
+                                titleOrBusinessName = ""
+                                areaOrLocationName = ""
+                                priceKesText = ""
+                                isFeatured = false
+                            }
+                        } catch (e: Exception) {
+                            statusMessage = "Error: ${e.message ?: "Could not submit ad"}"
+                        } finally {
+                            isLoading = false
+                        }
+                    }
+                },
+                enabled = !isLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Processing...")
+                } else {
+                    Text("Submit Listing")
+                }
+            }
+
+            statusMessage?.let { msg ->
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = msg,
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+    }
+}
+
 
                     isLoading = true
                     statusMessage = null
