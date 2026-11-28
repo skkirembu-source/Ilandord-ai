@@ -42,19 +42,26 @@ jobs:
                     "package_name": "com.ilandlord.ai"
                   }
                 },
+                "oauth_client": [],
                 "api_key": [
                   {
                     "current_key": "AIzaSyPlaceholderKeyForBuildOnly"
                   }
-                ]
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
               }
-            ]
+            ],
+            "configuration_version": "1"
           }
           EOF
           fi
 
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
