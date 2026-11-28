@@ -231,7 +231,7 @@ private fun PropertyCard(
                 fontWeight = FontWeight.SemiBold
             )
 
-            Text(
+                        Text(
                 text = "${property.areaName} ($distanceText)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -257,3 +257,65 @@ private fun PropertyCard(
 }
 
 @Composable
+fun ServiceProviderCard(
+    provider: ServiceProviderAd,
+    distanceKm: Double?,
+    onCallClick: () -> Unit
+) {
+    val distanceText = distanceKm?.let { String.format("%.1f km away", it) } ?: provider.serviceArea
+
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = provider.businessName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (provider.isFeatured) {
+                    AssistChip(
+                        onClick = {},
+                        label = { Text("Featured") }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "${provider.category.name} • Call-out: KES ${provider.callOutFeeKes.toInt()}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Text(
+                text = "${provider.serviceArea} ($distanceText)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (provider.description.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = provider.description, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = onCallClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Call, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Call ${provider.businessName}")
+            }
+        }
+    }
+}
+
