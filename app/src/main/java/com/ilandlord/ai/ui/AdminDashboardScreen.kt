@@ -35,8 +35,8 @@ fun AdminDashboardScreen(
     fun refreshData() {
         coroutineScope.launch {
             isLoading = true
-            pendingProperties = adminRepo.getPendingProperties()
-            pendingServices = adminRepo.getPendingServiceAds()
+            pendingProperties = adminRepo.getPendingProperties().getOrDefault(emptyList())
+            pendingServices = adminRepo.getPendingServiceAds().getOrDefault(emptyList())
             isLoading = false
         }
     }
@@ -109,7 +109,7 @@ fun AdminDashboardScreen(
                             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text(house.title, fontWeight = FontWeight.Bold)
-                                    Text("Rent: KES ${house.monthlyRentKes.toInt()}/mo • ${house.locationName}")
+                                    Text("Rent: KES ${house.monthlyRentKes.toInt()}/mo • ${house.areaName}")
                                     Text("Landlord: ${house.landlordPhone}")
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
