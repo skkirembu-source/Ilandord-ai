@@ -1,169 +1,241 @@
-package com.ilandlord.ai.repository
+package com.ilandlord.ai.ui
 
-import com.google.firebase.firestore.FirebaseFirestore
-import com.ilandlord.ai.model.AdPaymentRecord
-import com.ilandlord.ai.model.ListingStatus
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.ilandlord.ai.model.PropertyListing
 import com.ilandlord.ai.model.ServiceProviderAd
-import kotlinx.coroutines.tasks.await
+import com.ilandlord.ai.model.User
+import com.ilandlord.ai.model.UserRole
+import com.ilandlord.ai.repository.AdBillingRepository
+import kotlinx.coroutines.launch
 
 /**
- * Enforces iLandlord AI's core business rules:
- * - 1st advertisement per phone number is FREE.
- * - Repeat advertisements cost KES 150 for Landlords and KES 100 for Service Providers.
- * - Optional Featured boost costs an extra KES 300.
+ * Screen for Landlords, Plumbers, and Electricians to post listings with GPS.
+ * Automatically checks phone number quota:
+ * - 1st Ad = FREE
+ * - Repeat Landlord Ad = KES 150
+ * - Repeat Service Provider Ad = KES 100
+ * - Optional Featured Boost = +KES 300
  */
-class AdBillingRepository(
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PostAdScreen(
+    currentUser: User,
+    currentLat: Double = -1.3614, // Default GPS fallback (Syokimau)
+    currentLng: Double = 36.9351,
+    billingRepo: AdBillingRepository = remember { AdBillingRepository() },
+    onBack: () -> Unit,
+    onPaymentRequired: (amountKes: Double, phone: String) -> Unit = { _, _ -> }
 ) {
+    val coroutineScope = rememberCoroutineScope()
 
-    companion object {
-        const val LANDLORD_REPEAT_FEE_KES = 150.0
-        const val SERVICE_REPEAT_FEE_KES = 100.0
-        const val FEATURED_BOOST_FEE_KES = 300.0
-    }
-
-    /**
-     * Normalizes Kenyan numbers (e.g., 0712345678 or 0112345678 -> +254712345678)
-     * so users cannot bypass the 1-free-ad limit by changing number formats.
-     */
-    fun normalizeKenyanPhone(rawPhone: String): String {
-        val digits = rawPhone.replace(Regex("[^0-9]"), "")
-        return when {
-            digits.startsWith("254") && digits.length == 12 -> "+$digits"
-            (digits.startsWith("07") || digits.startsWith("01")) && digits.length == 10 -> "+254${digits.substring(1)}"
-            (digits.startsWith("7") || digits.startsWith("1")) && digits.length == 9 -> "+254$digits"
-            else -> "+$digits"
-        }
-    }
-
-    /**
-     * Checks if a phone number has already claimed its free first advertisement.
-     */
-    suspend fun hasUsedFreeAd(rawPhone: String): Boolean {
-        val phone = normalizeKenyanPhone(rawPhone)
-        val doc = db.collection("ad_quotas").document(phone).get().await()
-        return doc.exists() && (doc.getBoolean("freeAdUsed") == true)
-    }
-
-    /**
-     * Calculates the exact fee in KES before posting a Landlord property.
-     */
-    suspend fun calculateLandlordFeeKes(rawPhone: String, isFeatured: Boolean): Double {
-        val baseFee = if (hasUsedFreeAd(rawPhone)) LANDLORD_REPEAT_FEE_KES else 0.0
-        val featuredFee = if (isFeatured) FEATURED_BOOST_FEE_KES else 0.0
-        return baseFee + featuredFee
-    }
-
-    /**
-     * Calculates the exact fee in KES before posting a Plumber/Electrician ad.
-     */
-    suspend fun calculateServiceFeeKes(rawPhone: String, isFeatured: Boolean): Double {
-        val baseFee = if (hasUsedFreeAd(rawPhone)) SERVICE_REPEAT_FEE_KES else 0.0
-        val featuredFee = if (isFeatured) FEATURED_BOOST_FEE_KES else 0.0
-        return baseFee + featuredFee
-    }
-
-    /**
-     * Submits a Landlord property listing.
-     * Free first ads go straight to PENDING_ADMIN; paid ads wait in PENDING_PAYMENT.
-     */
-    suspend fun submitPropertyListing(listing: PropertyListing): Result<Double> {
-        return try {
-            val phone = normalizeKenyanPhone(listing.landlordPhone)
-            val feeDue = calculateLandlordFeeKes(phone, listing.isFeatured)
-            val isFirstFree = (feeDue == 0.0)
-
-            val docRef = db.collection("properties").document()
-            val finalListing = listing.copy(
-                propertyId = docRef.id,
-                landlordPhone = phone,
-                status = if (isFirstFree) ListingStatus.PENDING_ADMIN else ListingStatus.PENDING_PAYMENT
-            )
-
-            docRef.set(finalListing).await()
-
-            if (isFirstFree) {
-                markFreeAdUsed(phone, docRef.id)
-            }
-
-            Result.success(feeDue)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /**
-     * Submits a Plumber or Electrician service ad.
-     */
-    suspend fun submitServiceAd(ad: ServiceProviderAd): Result<Double> {
-        return try {
-            val phone = normalizeKenyanPhone(ad.providerPhone)
-            val feeDue = calculateServiceFeeKes(phone, ad.isFeatured)
-            val isFirstFree = (feeDue == 0.0)
-
-            val docRef = db.collection("services").document()
-            val finalAd = ad.copy(
-                serviceId = docRef.id,
-                providerPhone = phone,
-                status = if (isFirstFree) ListingStatus.PENDING_ADMIN else ListingStatus.PENDING_PAYMENT
-            )
-
-            docRef.set(finalAd).await()
-
-            if (isFirstFree) {
-                markFreeAdUsed(phone, docRef.id)
-            }
-
-            Result.success(feeDue)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /**
-     * Locks the phone number in Firestore so future ads require KES 100 / KES 150.
-     */
-    private suspend fun markFreeAdUsed(normalizedPhone: String, listingId: String) {
-        val quotaData = mapOf(
-            "phoneNumber" to normalizedPhone,
-            "freeAdUsed" to true,
-            "firstListingId" to listingId,
-            "claimedAt" to System.currentTimeMillis()
+    // Determine if posting a House or a Service Provider ad
+    val isServiceProvider = currentUser.role == UserRole.PLUMBER || currentUser.role == UserRole.ELECTRICIAN
+    var serviceCategory by remember {
+        mutableStateOf(
+            if (currentUser.role == UserRole.ELECTRICIAN) UserRole.ELECTRICIAN else UserRole.PLUMBER
         )
-        db.collection("ad_quotas").document(normalizedPhone).set(quotaData).await()
     }
 
-    /**
-     * Called once M-Pesa Daraja callback confirms payment of KES 100 / KES 150.
-     * Moves the listing to PENDING_ADMIN so you can approve it.
-     */
-    suspend fun confirmMpesaPayment(
-        collectionName: String, // "properties" or "services"
-        listingId: String,
-        phone: String,
-        amountKes: Double,
-        mpesaReceipt: String
-    ): Result<Unit> {
-        return try {
-            val paymentRef = db.collection("payments").document()
-            val record = AdPaymentRecord(
-                transactionId = paymentRef.id,
-                phoneNumber = normalizeKenyanPhone(phone),
-                listingId = listingId,
-                amountKes = amountKes,
-                mpesaReceiptNumber = mpesaReceipt,
-                isFirstFreeAd = false
-            )
-            paymentRef.set(record).await()
+    // Shared form fields
+    var titleOrBusinessName by remember { mutableStateOf("") }
+    var areaOrLocationName by remember { mutableStateOf("") }
+    var priceKesText by remember { mutableStateOf("") }
+    var descriptionText by remember { mutableStateOf("") }
+    var propertyType by remember { mutableStateOf("1-Bedroom") }
+    var isFeatured by remember { mutableStateOf(false) }
 
-            db.collection(collectionName).document(listingId)
-                .update("status", ListingStatus.PENDING_ADMIN)
-                .await()
+    // Live fee calculation state
+    var hasUsedFreeAd by remember { mutableStateOf(false) }
+    var totalFeeKes by remember { mutableDoubleStateOf(0.0) }
+    var isLoading by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
 
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
+    // Check free-ad eligibility and recalculate fee whenever Featured toggle changes
+    LaunchedEffect(currentUser.phoneNumber, isFeatured, isServiceProvider) {
+        hasUsedFreeAd = billingRepo.hasUsedFreeAd(currentUser.phoneNumber)
+        totalFeeKes = if (isServiceProvider) {
+            billingRepo.calculateServiceFeeKes(currentUser.phoneNumber, isFeatured)
+        } else {
+            billingRepo.calculateLandlordFeeKes(currentUser.phoneNumber, isFeatured)
         }
     }
-}
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(if (isServiceProvider) "Advertise Service" else "Post Property Listing")
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Free Ad / Repeat Pricing Banner
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = if (!hasUsedFreeAd) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    }
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = if (!hasUsedFreeAd) {
+                            "First Advertisement is FREE!"
+                        } else {
+                            val rate = if (isServiceProvider) "KES 100" else "KES 150"
+                            "Standard Repeat Ad Rate: $rate"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Registered Phone: ${currentUser.phoneNumber}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            // Category selector if Service Provider
+            if (isServiceProvider) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = serviceCategory == UserRole.PLUMBER,
+                        onClick = { serviceCategory = UserRole.PLUMBER },
+                        label = { Text("Plumber") }
+                    )
+                    FilterChip(
+                        selected = serviceCategory == UserRole.ELECTRICIAN,
+                        onClick = { serviceCategory = UserRole.ELECTRICIAN },
+                        label = { Text("Electrician") }
+                    )
+                }
+            } else {
+                // Property Type selector for Landlords
+                val types = listOf("Bedsitter", "1-Bedroom", "2-Bedroom", "Own Compound")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    types.forEach { type ->
+                        FilterChip(
+                            selected = propertyType == type,
+                            onClick = { propertyType = type },
+                            label = { Text(type) }
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = titleOrBusinessName,
+                onValueChange = { titleOrBusinessName = it },
+                label = {
+                    Text(if (isServiceProvider) "Business / Technician Name" else "Property Title (e.g. Modern 2BR in Syokimau)")
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = priceKesText,
+                onValueChange = { priceKesText = it },
+                label = {
+                    Text(if (isServiceProvider) "Standard Call-Out Fee (KES)" else "Monthly Rent (KES)")
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = areaOrLocationName,
+                onValueChange = { areaOrLocationName = it },
+                label = { Text("Area / Estate Name (e.g. Katani Road, Syokimau)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Live GPS Pin Confirmation
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "GPS Pin Attached: $currentLat, $currentLng",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            OutlinedTextField(
+                value = descriptionText,
+                onValueChange = { descriptionText = it },
+                label = { Text("Description & Amenities") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Optional Featured Boost (+KES 300)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Featured Ad Boost (+KES 300)", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "Pin your listing at the top of nearby GPS searches.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = isFeatured,
+                        onCheckedChange = { isFeatured = it }
+                    )
+                }
+            }
+
+            // Total Fee Summary
+            Text(
+                text = if (totalFeeKes == 0.0) {
+                    "Total Due Today: FREE (KES 0)"
+                } else {
+                    "Total Due Today: KES ${totalFeeKes.toInt()}"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                                          
