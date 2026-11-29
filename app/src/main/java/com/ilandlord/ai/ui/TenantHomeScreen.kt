@@ -299,11 +299,17 @@ fun ServiceProviderCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+                        Text(
+                text = "${provider.serviceArea} ($distanceText)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
-            if (provider.description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(text = provider.description, style = MaterialTheme.typography.bodyMedium)
-            }
+            Button(
+                onClick = onCallClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
