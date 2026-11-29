@@ -175,4 +175,34 @@ class AdBillingRepository(
             mpesaReceiptNumber = mpesaReceiptNumber
         )
     }
-}
+    // --- Compatibility methods for AuthRepository & PostAdScreen ---
+
+    fun normalizeKenyanPhone(rawPhone: String): String {
+        return normalizePhoneNumber(rawPhone)
+    }
+
+    suspend fun hasUsedFreeAd(rawPhone: String): Boolean {
+        return try {
+            val normalizedPhone = normalizePhoneNumber(rawPhone)
+            val usageDoc = firestore.collection("phone_ad_usage")
+                .document(normalizedPhone)
+                .get()
+                .await()
+            val previousCount = usageDoc.getLong("totalAdsPosted")?.toInt() ?: 0
+            previousCount > 0
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun calculateLandlordFeeKes(hasUsedFree: Boolean, isFeatured: Boolean = false): Int {
+        val base = if (hasUsedFree) LANDLORD_REPEAT_AD_FEE_KES else 0
+        val boost = if (isFeatured) FEATURED_AD_ADDON_KES else 0
+        return base + boost
+    }
+
+    fun calculateServiceFeeKes(hasUsedFree: Boolean, isFeatured: Boolean = false): Int {
+        val base = if (hasUsedFree) SERVICE_PROVIDER_REPEAT_AD_FEE_KES else 0
+        val boost = if (isFeatured) FEATURED_AD_ADDON_KES else 0
+        return base + boost
+    }
