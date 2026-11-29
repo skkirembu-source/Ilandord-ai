@@ -195,14 +195,17 @@ class AdBillingRepository(
         }
     }
 
-    fun calculateLandlordFeeKes(hasUsedFree: Boolean, isFeatured: Boolean = false): Int {
-        val base = if (hasUsedFree) LANDLORD_REPEAT_AD_FEE_KES else 0
-        val boost = if (isFeatured) FEATURED_AD_ADDON_KES else 0
+    suspend fun calculateLandlordFeeKes(rawPhone: String, isFeatured: Boolean = false): Double {
+        val usedFree = hasUsedFreeAd(rawPhone)
+        val base = if (usedFree) 150.0 else 0.0
+        val boost = if (isFeatured) 300.0 else 0.0
         return base + boost
     }
 
-    fun calculateServiceFeeKes(hasUsedFree: Boolean, isFeatured: Boolean = false): Int {
-        val base = if (hasUsedFree) SERVICE_PROVIDER_REPEAT_AD_FEE_KES else 0
-        val boost = if (isFeatured) FEATURED_AD_ADDON_KES else 0
+    suspend fun calculateServiceFeeKes(rawPhone: String, isFeatured: Boolean = false): Double {
+        val usedFree = hasUsedFreeAd(rawPhone)
+        val base = if (usedFree) 100.0 else 0.0
+        val boost = if (isFeatured) 300.0 else 0.0
         return base + boost
     }
+}
