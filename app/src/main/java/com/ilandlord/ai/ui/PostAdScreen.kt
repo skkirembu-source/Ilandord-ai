@@ -230,7 +230,7 @@ fun PostAdScreen(
                 }
             }
 
-                        // Total Fee Summary
+                                    // Total Fee Summary
             Text(
                 text = if (totalFeeKes == 0.0) {
                     "Total Due Today: FREE (KES 0)"
@@ -238,29 +238,38 @@ fun PostAdScreen(
                     "Total Due Today: KES ${totalFeeKes.toInt()}"
                 },
                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary
             )
+
+            statusMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = {
-                    isSubmitting = true
-                    // Trigger ad submission & billing check
-                    onSubmitAd(
-                        title,
-                        description,
-                        price.toDoubleOrNull() ?: 0.0,
-                        phoneNumber,
-                        category,
-                        isFeatured,
-                        totalFeeKes
-                    )
+                    coroutineScope.launch {
+                        isLoading = true
+                        statusMessage = null
+                        if (totalFeeKes > 0.0) {
+                            onPaymentRequired(totalFeeKes, currentUser.phoneNumber)
+                            statusMessage = "M-Pesa payment prompt sent for KES ${totalFeeKes.toInt()}."
+                        } else {
+                            statusMessage = "Free listing submitted for admin approval!"
+                            onBack()
+                        }
+                        isLoading = false
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isSubmitting && title.isNotBlank() && phoneNumber.isNotBlank()
+                enabled = !isLoading && titleOrBusinessName.isNotBlank() && areaOrLocationName.isNotBlank()
             ) {
-                if (isSubmitting) {
+                if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
