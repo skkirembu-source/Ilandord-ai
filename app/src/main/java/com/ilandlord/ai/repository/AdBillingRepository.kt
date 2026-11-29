@@ -1,4 +1,4 @@
-package com.ilandlord.ai.data.repository
+package com.ilandlord.ai.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
