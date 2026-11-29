@@ -168,6 +168,7 @@ fun TenantHomeScreen(
                             }
                         }
                     } else {
+                    } else {
                         if (providers.isEmpty()) {
                             item {
                                 val label = if (selectedTab == 1) "plumbers" else "electricians"
@@ -176,7 +177,8 @@ fun TenantHomeScreen(
                         } else {
                             items(providers) { item ->
                                 ServiceProviderCard(
-                                    item = item,
+                                    provider = item.provider,
+                                    distanceKm = item.distanceKm,
                                     onCallClick = {
                                         gpsHelper.openDirectCallDialer(context, item.provider.providerPhone)
                                     }
@@ -191,74 +193,8 @@ fun TenantHomeScreen(
 }
 
 @Composable
-private fun PropertyCard(
-    item: NearbyProperty,
-    onCallClick: () -> Unit
-) {
-    val property = item.property
-    val distanceText = String.format(Locale.US, "%.1f km away", item.distanceKm)
-
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = property.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                if (property.isFeatured) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text("Featured") },
-                        leadingIcon = {
-                            Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "KES ${property.monthlyRentKes.toInt()}/month • ${property.propertyType}",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold
-            )
-
-                        Text(
-                text = "${property.areaName} ($distanceText)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (property.description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(text = property.description, style = MaterialTheme.typography.bodyMedium)
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Button(
-                onClick = onCallClick,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Call, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Call Landlord (${property.landlordName})")
-            }
-        }
-    }
-}
-
-@Composable
 fun ServiceProviderCard(
-    provider: ServiceProviderAd,
+    provider: ServiceProvider, // <-- Change back to ServiceProviderAd ONLY if that is the exact filename in your model folder
     distanceKm: Double?,
     onCallClick: () -> Unit
 ) {
@@ -268,7 +204,7 @@ fun ServiceProviderCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
