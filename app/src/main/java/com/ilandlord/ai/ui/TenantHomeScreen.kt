@@ -1,5 +1,5 @@
 package com.ilandlord.ai.ui
-import com.ilandlord.ai.model.ServiceProvider
+import com.ilandlord.ai.model.ServiceProviderAd
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -152,7 +152,7 @@ fun TenantHomeScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (selectedTab == 0) {
+                                        if (selectedTab == 0) {
                         if (houses.isEmpty()) {
                             item {
                                 Text("No houses found within ${radiusKm.toInt()} km. Try expanding your GPS radius.")
@@ -167,7 +167,6 @@ fun TenantHomeScreen(
                                 )
                             }
                         }
-                    } else {
                     } else {
                         if (providers.isEmpty()) {
                             item {
@@ -193,18 +192,83 @@ fun TenantHomeScreen(
 }
 
 @Composable
-fun ServiceProviderCard(
-    provider: ServiceProvider, // <-- Change back to ServiceProviderAd ONLY if that is the exact filename in your model folder
-    distanceKm: Double?,
+fun PropertyCard(
+    item: NearbyProperty,
     onCallClick: () -> Unit
 ) {
-    val distanceText = distanceKm?.let { String.format("%.1f km away", it) } ?: provider.serviceArea
+    val property = item.property
+    val distanceText = item.distanceKm?.let {
+        String.format(Locale.US, "%.1f km away", it)
+    } ?: property.areaName
 
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = property.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (property.isFeatured) {
+                    AssistChip(
+                        onClick = {},
+                        label = { Text("Featured") }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "KES ${property.monthlyRentKes.toInt()}/month • ${property.propertyType}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Text(
+                text = "${property.areaName} ($distanceText)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (property.description.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = property.description, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = onCallClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Call, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Call Landlord")
+            }
+        }
+    }
+}
+
+@Composable
+fun ServiceProviderCard(
+    provider: ServiceProviderAd,
+    distanceKm: Double?,
+    onCallClick: () -> Unit
+) {
+    val distanceText = distanceKm?.let {
+        String.format(Locale.US, "%.1f km away", it)
+    } ?: provider.serviceArea
+
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -254,4 +318,3 @@ fun ServiceProviderCard(
         }
     }
 }
-
